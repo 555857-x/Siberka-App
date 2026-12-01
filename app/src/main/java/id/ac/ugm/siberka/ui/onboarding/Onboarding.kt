@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -58,6 +59,7 @@ import id.ac.ugm.siberka.ui.components.Screen
 import id.ac.ugm.siberka.ui.components.at
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 /* ---------------- Splash (Page 1) ---------------- */
 
@@ -77,6 +79,8 @@ fun bob(distance: Float, millis: Int): Float {
 
 @Composable
 fun SplashScreen(onStart: () -> Unit) {
+    val ut = LocalUtHooks.current
+    LaunchedEffect(Unit) { ut.onScreenChanged("splash") }
     Screen(bg = C.Primary500, lightIcons = false) {
         DesignFrame {
             Box(Modifier.fillMaxWidth().height(557.dp).clipToBounds()) {
@@ -140,10 +144,12 @@ val QUESTIONS = listOf(
 /** Alur 4 pertanyaan profil. Tombol back sistem kembali ke pertanyaan sebelumnya (FR-16). */
 @Composable
 fun QuestionFlow(onBackToSplash: () -> Unit, onFinish: (List<Set<Int>>) -> Unit) {
+    val ut = LocalUtHooks.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     val saved = rememberSaveable { arrayListOf<ArrayList<Int>>(arrayListOf(), arrayListOf(), arrayListOf(), arrayListOf()) }
     val answers = remember { mutableStateListOf<Set<Int>>().apply { saved.forEach { add(it.toSet()) } } }
 
+    LaunchedEffect(step) { ut.onScreenChanged("pertanyaan:$step") }
     BackHandler { if (step > 0) step-- else onBackToSplash() }
 
     Screen(bg = Color.White) {
@@ -194,6 +200,7 @@ private fun QuestionPage(step: Int, q: Question, picked: Set<Int>, onToggle: (In
 
 @Composable
 private fun OptionRow(label: String, on: Boolean, multi: Boolean, onClick: () -> Unit) {
+    val ut = LocalUtHooks.current
     val tall = label.length > 20
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -202,7 +209,10 @@ private fun OptionRow(label: String, on: Boolean, multi: Boolean, onClick: () ->
             .heightIn(min = if (tall) 63.dp else 56.dp)
             .background(if (on) C.Primary500.copy(alpha = 0.12f) else C.Secondary800.copy(alpha = 0.1f), shape)
             .border(1.5.dp, if (on) C.Primary500 else C.Blue500, shape)
-            .clickable(role = if (multi) Role.Checkbox else Role.RadioButton, onClick = onClick)
+            .clickable(role = if (multi) Role.Checkbox else Role.RadioButton) {
+                ut.markHit("onboarding_opt")
+                onClick()
+            }
             .semantics { selected = on }
             .padding(start = if (tall) 18.dp else 21.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,6 +232,8 @@ private fun OptionRow(label: String, on: Boolean, multi: Boolean, onClick: () ->
 
 @Composable
 fun ProfilSiapScreen(onOpen: (String) -> Unit) {
+    val ut = LocalUtHooks.current
+    LaunchedEffect(Unit) { ut.onScreenChanged("profil-siap") }
     data class Item(val icon: String, val w: Dp, val h: Dp, val title: String, val desc: String, val route: String)
     val items = listOf(
         Item("ic_siaga.svg", 29.06.dp, 32.01.dp, "Siaga", "Skenario modus penipuan yang sering terjadi", "siaga"),
@@ -249,7 +261,10 @@ fun ProfilSiapScreen(onOpen: (String) -> Unit) {
                         Modifier.fillMaxWidth()
                             .background(C.Lavender, shape)
                             .border(1.5.dp, C.Secondary500, shape)
-                            .clickable(role = Role.Button) { onOpen(it.route) }
+                            .clickable(role = Role.Button) {
+                                ut.markHit("profil_${it.route}")
+                                onOpen(it.route)
+                            }
                             .padding(start = 17.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(13.dp),

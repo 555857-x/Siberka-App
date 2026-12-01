@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,11 +32,14 @@ import id.ac.ugm.siberka.ui.components.Tab
 import id.ac.ugm.siberka.ui.components.TabScaffold
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 private data class Feature(val route: String, val title: String, val desc: String, val icon: String, val chev: String, val border: Color, val tile: Boolean = false)
 
 @Composable
 fun KawalScreen(onTab: (Tab) -> Unit, onOpen: (String) -> Unit) {
+    val ut = LocalUtHooks.current
+    LaunchedEffect(Unit) { ut.onScreenChanged("kawal") }
     val features = listOf(
         Feature("cek-link", "Cek Link Mencurigakan", "Tempel Link yang Anda terima untuk diperiksa keamanannya", "ic_link.svg", "chevron_purple.svg", C.Primary500, tile = true),
         Feature("periksa-apk", "Pemindaian APK", "Periksa file aplikasi atau undangan (.apk) sebelum dibuka", "tile_apk.svg", "chevron_purple.svg", C.Primary500),
@@ -67,7 +71,12 @@ fun KawalScreen(onTab: (Tab) -> Unit, onOpen: (String) -> Unit) {
         Text("Fitur", style = ts(22f, FontWeight.Bold, C.Neutral1000, 33f))
         Spacer(Modifier.height(8.75.dp))
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            features.forEach { f -> FeatureCard(f) { onOpen(f.route) } }
+            features.forEach { f ->
+                FeatureCard(f) {
+                    ut.markHit("kawal_${f.route}")
+                    onOpen(f.route)
+                }
+            }
         }
     }
 }

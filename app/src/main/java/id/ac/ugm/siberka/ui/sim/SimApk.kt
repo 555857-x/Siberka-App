@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,25 +40,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.ac.ugm.siberka.domain.Outcome
+import id.ac.ugm.siberka.domain.Scenario
 import id.ac.ugm.siberka.ui.components.Img
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 private enum class ApkStep { CHAT, UNDUH, ABAIKAN, GAGAL, BERHASIL }
 
 /** Skenario C - APK Undangan Pernikahan (FR-07). */
 @Composable
 fun SimApk(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
+    val ut = LocalUtHooks.current
     var step by rememberSaveable { mutableStateOf(ApkStep.CHAT) }
     val header = "Skenario C - APK Undangan Pernikahan"
     val ignore = { onResult(Outcome.BERHASIL); step = ApkStep.ABAIKAN }
+    val finishSim = {
+        if (ut.isUtMode && (step == ApkStep.GAGAL || step == ApkStep.BERHASIL)) {
+            ut.onSimFinished(Scenario.APK)
+        } else {
+            onExit()
+        }
+    }
+
+    LaunchedEffect(step) { ut.onScreenChanged("sim/apk:${step.name.lowercase()}") }
 
     // Menekan kembali saat chat terbuka = mengabaikan pesan (keputusan benar).
-    BackHandler { if (step == ApkStep.CHAT) ignore() else onExit() }
+    BackHandler { if (step == ApkStep.CHAT) ignore() else finishSim() }
 
     when (step) {
-        ApkStep.GAGAL -> ResultPage(false, header, SimTexts.APK_GAGAL, onExit) { step = ApkStep.CHAT }
-        ApkStep.BERHASIL -> ResultPage(true, header, SimTexts.APK_BERHASIL, onExit) {}
+        ApkStep.GAGAL -> ResultPage(false, header, SimTexts.APK_GAGAL, finishSim) { step = ApkStep.CHAT }
+        ApkStep.BERHASIL -> ResultPage(true, header, SimTexts.APK_BERHASIL, finishSim) {}
         else -> SimLayer(
             bg = Color(0xFFE0FBEA), dim = step != ApkStep.CHAT, dimAlpha = 0.6f, lightIcons = true,
             overlay = {
@@ -83,7 +96,10 @@ fun SimApk(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = ignore)
+                        Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) {
+                            ut.markHit("sim_apk_back_ignore")
+                            ignore()
+                        }
                             .semantics { contentDescription = "Keluar dari chat" },
                         contentAlignment = Alignment.Center,
                     ) { Img("sim/arrow_back.svg", Modifier.size(24.dp)) }
@@ -108,7 +124,11 @@ fun SimApk(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
                         Modifier.width(250.dp).shadow(1.dp, RoundedCornerShape(8.dp)).background(Color.White, RoundedCornerShape(8.dp))
                             .border(2.dp, if (enabled) C.Secondary500 else Color.Transparent, RoundedCornerShape(8.dp))
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = enabled, role = Role.Button) { onResult(Outcome.GAGAL); step = ApkStep.UNDUH }
+                            .clickable(enabled = enabled, role = Role.Button) {
+                                ut.markHit("sim_apk_download_trap")
+                                onResult(Outcome.GAGAL)
+                                step = ApkStep.UNDUH
+                            }
                             .semantics { contentDescription = "Unduh Undangan_Pernikahan.APK" }
                             .padding(start = 11.dp, end = 11.dp, top = 10.dp, bottom = 6.dp),
                     ) {

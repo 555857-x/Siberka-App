@@ -41,11 +41,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.ac.ugm.siberka.R
 import id.ac.ugm.siberka.domain.Outcome
+import id.ac.ugm.siberka.domain.Scenario
 import id.ac.ugm.siberka.ui.components.Img
 import id.ac.ugm.siberka.ui.components.StatusBarIcons
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
+import id.ac.ugm.siberka.ut.SimAudioEffect
 import kotlinx.coroutines.delay
 
 private enum class AiStep { INCOMING, DIALOG, CALLING, HOME, MBANKING, KONTAK, ANAK, MENANTU, CALL_ANAK, CALL_MENANTU, OK, GAGAL, BERHASIL }
@@ -58,29 +62,58 @@ private val MENANTU = Contact("Menantu", "M", "+62-814-640-002")
 /** Skenario B - Telepon Suara AI (FR-06). */
 @Composable
 fun SimAi(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
+    val ut = LocalUtHooks.current
     var step by rememberSaveable { mutableStateOf(AiStep.INCOMING) }
     var sec by rememberSaveable { mutableIntStateOf(0) }
     val header = "Skenario B - Telepon Suara AI"
 
+    val finishSim = {
+        if (ut.isUtMode && (step == AiStep.GAGAL || step == AiStep.BERHASIL)) {
+            ut.onSimFinished(Scenario.AI)
+        } else {
+            onExit()
+        }
+    }
+
     LaunchedEffect(step) {
+        ut.onScreenChanged("sim/ai:${step.name.lowercase()}")
         when (step) {
             AiStep.CALLING -> { sec = 0; while (true) { delay(1000); sec++ } }
-            AiStep.CALL_MENANTU -> { delay(2200); onResult(Outcome.BERHASIL); step = AiStep.OK }
+            AiStep.CALL_MENANTU -> { delay(11_000); onResult(Outcome.BERHASIL); step = AiStep.OK }
             else -> Unit
         }
     }
+
+    // Audio lokal offline: dering, suara AI panik, & klarifikasi tenang dari Menantu
+    SimAudioEffect(
+        resId = when (step) {
+            AiStep.INCOMING -> R.raw.sim_ringtone
+            AiStep.CALLING -> R.raw.sim_ai_calling
+            AiStep.CALL_MENANTU -> R.raw.sim_ai_menantu
+            else -> null
+        },
+        loop = step == AiStep.INCOMING,
+        volume = if (step == AiStep.INCOMING) 0.6f else 1.0f,
+        onComplete = {
+            if (step == AiStep.CALL_MENANTU) {
+                onResult(Outcome.BERHASIL)
+                step = AiStep.OK
+            }
+        },
+    )
+
     BackHandler {
         step = when (step) {
             AiStep.KONTAK -> AiStep.HOME
             AiStep.ANAK, AiStep.MENANTU, AiStep.CALL_ANAK -> AiStep.KONTAK
             AiStep.DIALOG -> AiStep.INCOMING
-            else -> { onExit(); step }
+            else -> { finishSim(); step }
         }
     }
 
     when (step) {
-        AiStep.GAGAL -> ResultPage(false, header, SimTexts.AI_GAGAL, onExit) { step = AiStep.INCOMING }
-        AiStep.BERHASIL -> ResultPage(true, header, SimTexts.AI_BERHASIL, onExit) {}
+        AiStep.GAGAL -> ResultPage(false, header, SimTexts.AI_GAGAL, finishSim) { step = AiStep.INCOMING }
+        AiStep.BERHASIL -> ResultPage(true, header, SimTexts.AI_BERHASIL, finishSim) {}
         AiStep.INCOMING, AiStep.DIALOG -> SimLayer(
             bg = C.CallBg, dim = step == AiStep.DIALOG,
             overlay = {
@@ -123,7 +156,10 @@ fun SimAi(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
             listOf(ANAK to AiStep.ANAK, MENANTU to AiStep.MENANTU).forEach { (c, s) ->
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 4.dp).heightIn(min = 56.dp).background(Color(0xFF1E1838))
-                        .clickable(role = Role.Button) { step = s }.padding(horizontal = 16.dp),
+                        .clickable(role = Role.Button) {
+                            ut.markHit("sim_ai_contact_${c.name}")
+                            step = s
+                        }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -154,6 +190,7 @@ fun SimAi(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
                     Spacer(Modifier.height(140.dp))
                     Column(
                         Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                            ut.markHit("sim_ai_call_${c.name}")
                             step = if (step == AiStep.ANAK) AiStep.CALL_ANAK else AiStep.CALL_MENANTU
                         }.padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -224,8 +261,12 @@ private fun LockScreen(enabled: Boolean, onBank: () -> Unit, onContacts: () -> U
 
 @Composable
 private fun LockApp(label: String, icon: String, small: String?, bg: Color, enabled: Boolean, onClick: () -> Unit) {
+    val ut = LocalUtHooks.current
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(6.dp),
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button) {
+            ut.markHit("sim_ai_lock_$label")
+            onClick()
+        }.padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -242,10 +283,14 @@ private fun LockApp(label: String, icon: String, small: String?, bg: Color, enab
 
 @Composable
 private fun DarkPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val ut = LocalUtHooks.current
     StatusBarIcons(light = true)
     Column(Modifier.fillMaxSize().background(C.CallBg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(start = 8.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack).semantics { contentDescription = "Kembali" }) { Img("sim/arrow_back.svg", Modifier.align(Alignment.Center).size(24.dp)) }
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) {
+                ut.markHit("sim_ai_back")
+                onBack()
+            }.semantics { contentDescription = "Kembali" }) { Img("sim/arrow_back.svg", Modifier.align(Alignment.Center).size(24.dp)) }
             if (title.isNotEmpty()) Text(title, style = ts(22f, FontWeight.Bold, Color.White, 28f).copy(fontStyle = FontStyle.Normal))
         }
         content()

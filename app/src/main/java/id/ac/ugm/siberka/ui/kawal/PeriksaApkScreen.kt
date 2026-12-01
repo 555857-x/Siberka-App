@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,21 +47,34 @@ import id.ac.ugm.siberka.ui.components.PrimaryButton
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.Inter
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 /** FR-13: ketik nama file/aplikasi, cek tanda bahaya. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PeriksaApkScreen(onBack: () -> Unit) {
+    val ut = LocalUtHooks.current
+    val scroll = rememberScrollState()
     var value by rememberSaveable { mutableStateOf("") }
     var checked by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { ut.onScreenChanged("kawal/periksa-apk") }
+    LaunchedEffect(scroll.value, scroll.maxValue) {
+        if (scroll.maxValue > 0) ut.onScrollDepth((scroll.value.toFloat() / scroll.maxValue) * 100f)
+    }
     val pick = { v: String -> value = v; checked = false }
-    val check = { if (value.isNotBlank()) { checked = true; focus.clearFocus() } }
+    val check = {
+        if (value.isNotBlank()) {
+            checked = true
+            focus.clearFocus()
+            ut.onAction("periksa_apk", value.take(80))
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(C.CyanBg)) {
         BackBar("Periksa Aplikasi (APK)", onBack)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
+            Modifier.weight(1f).verticalScroll(scroll).imePadding().navigationBarsPadding()
                 .padding(start = 19.5.dp, end = 19.dp, top = 19.5.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
@@ -99,7 +113,10 @@ fun PeriksaApkScreen(onBack: () -> Unit) {
                         listOf("UndanganNikah.apk", "HadiahBNI.apk", "WhatsApp").forEach { c ->
                             Box(
                                 Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(20.dp)).background(C.Secondary200)
-                                    .clickable(role = Role.Button) { pick(c) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    .clickable(role = Role.Button) {
+                                        ut.markHit("apk_chip_$c")
+                                        pick(c)
+                                    }.padding(horizontal = 16.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center,
                             ) { Text(c, style = ts(12f, FontWeight.SemiBold, C.Primary800, 14f, Inter)) }
                         }
