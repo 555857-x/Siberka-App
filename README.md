@@ -19,7 +19,22 @@
 
 Cek Link dan Periksa APK memakai aturan sederhana di perangkat (domain aneh, kata pancingan, link pendek, file `.apk`, dll). Hasilnya simulasi edukasi, bukan pemindai antivirus.
 
-## Menjalankan
+## Aplikasi Android (APK)
+
+Proyek Android ada di folder `android/` (Capacitor 7, appId `id.ac.ugm.siberka`).
+
+- **Unduh APK:** buka tab *Releases* di repo ini, unduh `Siberka.apk`, lalu pasang di HP (izinkan "Instal dari sumber tidak dikenal").
+- APK dibangun otomatis oleh GitHub Actions (`.github/workflows/android.yml`) setiap push ke `main`.
+- Build manual di Android Studio:
+
+```bash
+npm install
+npm run build
+npx cap sync android
+npx cap open android   # lalu Run / Build APK di Android Studio
+```
+
+## Menjalankan versi web
 
 ```bash
 npm install
