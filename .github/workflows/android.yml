@@ -3,6 +3,7 @@ name: Build APK Android
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -13,32 +14,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
       # Runner ubuntu-latest sudah punya Android SDK (ANDROID_HOME)
-      - run: npm ci
-      - run: npm run build
-      - run: npx cap sync android
-      - name: Build debug APK
-        working-directory: android
+      - name: Unit test + build APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Siberka.apk
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
+      - run: cp app/build/outputs/apk/release/app-release.apk Siberka.apk && ls -lh Siberka.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Siberka-apk
           path: Siberka.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: app/build/reports/tests/
       - name: Rilis APK
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Siberka v1.0.${{ github.run_number }}
-          body: APK Android Siberka. Unduh Siberka.apk lalu pasang di HP (izinkan "Instal dari sumber tidak dikenal").
+          tag_name: v2.0.${{ github.run_number }}
+          name: Siberka v2.0.${{ github.run_number }} (Kotlin native)
+          body: APK Android Siberka (Kotlin + Jetpack Compose). Unduh Siberka.apk lalu pasang di HP (izinkan "Instal dari sumber tidak dikenal").
           files: Siberka.apk

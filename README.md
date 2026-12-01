@@ -1,58 +1,42 @@
 # Siberka
 
-**Solusi Belajar Aman Menggunakan HP Anda** — aplikasi edukasi keamanan siber untuk orang tua, dibuat dari desain Figma *Siberka App*.
+Aplikasi Android **native** (Kotlin + Jetpack Compose) untuk belajar aman memakai HP:
+simulasi modus penipuan, skor ketangguhan, dan alat perlindungan. Desain dari Figma
+"Siberka App - High Fidelity".
+
+> Versi web/Capacitor lama ada di branch [`web`](../../tree/web).
+
+## Unduh APK
+Lihat tab **Releases** → `Siberka.apk`. APK dibangun otomatis oleh GitHub Actions
+setiap push ke `main` (unit test dijalankan dulu).
 
 ## Fitur
-
 | Menu | Isi |
-| --- | --- |
-| Onboarding | Splash, 4 pertanyaan profil, layar "Profil Anda Sudah Siap" |
-| **Siaga** (beranda) | 4 skenario latihan penipuan |
-| **Berdaya** | Skor Ketangguhan, rangkuman skor, kalender aktivitas, pencapaian |
-| **Kawal** | Cek Link Mencurigakan, Periksa APK, Asisten AI (chat), SOS Darurat |
+|---|---|
+| Onboarding | Splash, 4 pertanyaan profil (disimpan), "Profil Anda Sudah Siap" |
+| **Siaga** | 4 simulasi: Telepon Bank Palsu, Telepon Suara AI, APK Undangan Pernikahan, Paket COD Misterius (+ halaman hasil berhasil/gagal) |
+| **Berdaya** | Skor Ketangguhan dari jawaban profil + hasil simulasi, kalender aktivitas, pencapaian bulan ini |
+| **Kawal** | Cek Link Mencurigakan, Pemindaian APK, Asisten AI (offline), SOS Darurat (buka dialer 110 / relawan) |
 
-### Simulasi latihan
-- **Skenario A – Telepon Bank Palsu**: telepon masuk, OTP diminta, hasil berhasil/gagal.
-- **Skenario B – Telepon Suara AI**: suara mirip keluarga, verifikasi lewat Kontak.
-- **Skenario C – APK Undangan Pernikahan**: chat berisi file `.apk`.
-- **Skenario D – Paket COD Misterius**: kuis dialog kurir dan ibu.
-
-Cek Link dan Periksa APK memakai aturan sederhana di perangkat (domain aneh, kata pancingan, link pendek, file `.apk`, dll). Hasilnya simulasi edukasi, bukan pemindai antivirus.
-
-## Aplikasi Android (APK)
-
-Proyek Android ada di folder `android/` (Capacitor 7, appId `id.ac.ugm.siberka`).
-
-- **Unduh APK:** buka tab *Releases* di repo ini, unduh `Siberka.apk`, lalu pasang di HP (izinkan "Instal dari sumber tidak dikenal").
-- APK dibangun otomatis oleh GitHub Actions (`.github/workflows/android.yml`) setiap push ke `main`.
-- Build manual di Android Studio:
-
-```bash
-npm install
-npm run build
-npx cap sync android
-npx cap open android   # lalu Run / Build APK di Android Studio
-```
-
-## Menjalankan versi web
-
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # hasil di dist/
-```
-
-Stack: React 19 + TypeScript + Vite, React Router (HashRouter), CSS biasa. Data profil dan hasil simulasi disimpan di `localStorage`.
+## Teknologi
+- Kotlin 2.1, Jetpack Compose (Material 3), Navigation Compose
+- MVVM: `ViewModel` + `StateFlow`, DI manual (`AppContainer`)
+- Room (riwayat simulasi) + DataStore (profil)
+- Coil 3 + SVG untuk aset Figma (`app/src/main/assets/img`)
+- minSdk 24 (Android 7.0), targetSdk 35
+- Tanpa izin berbahaya: SOS memakai `ACTION_DIAL`, semua data di perangkat
 
 ## Struktur
+```
+app/src/main/java/id/ac/ugm/siberka/
+  domain/   LinkAnalyzer, ApkAnalyzer, AiResponder, ScoreCalculator (logika murni, diuji)
+  data/     Room DB, DataStore, Repository
+  ui/       onboarding/, main/ (Siaga, Berdaya, Kawal), kawal/ (fitur), sim/ (4 skenario), components/
+```
 
+## Build lokal
+```bash
+./gradlew testDebugUnitTest   # unit test
+./gradlew assembleDebug       # APK debug -> app/build/outputs/apk/debug/
 ```
-src/
-  components.tsx        AppBar, BottomNav, tombol
-  store.ts              penyimpanan localStorage
-  screens/Onboarding.tsx
-  screens/Main.tsx      Kawal, Berdaya, Siaga
-  screens/Fitur.tsx     Cek Link, Periksa APK, Bantuan, SOS
-  screens/sim/          4 skenario simulasi
-  assets/               aset SVG/PNG dari Figma
-```
+Butuh JDK 17+ dan Android SDK 35.
