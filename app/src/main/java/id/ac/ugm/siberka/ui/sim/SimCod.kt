@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.ac.ugm.siberka.domain.Outcome
+import id.ac.ugm.siberka.domain.Scenario
 import id.ac.ugm.siberka.ui.components.BackBar
 import id.ac.ugm.siberka.ui.components.Img
 import id.ac.ugm.siberka.ui.components.PrimaryButton
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 private sealed interface Go {
     data class Slide(val index: Int) : Go
@@ -90,23 +93,41 @@ private enum class CodEnd { NONE, GAGAL, BERHASIL }
 /** Skenario D - Paket COD Misterius, kuis 9 slide (FR-08). */
 @Composable
 fun SimCod(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
+    val ut = LocalUtHooks.current
     var i by rememberSaveable { mutableIntStateOf(0) }
     var sheet by rememberSaveable { mutableStateOf(CodSheet.NONE) }
     var end by rememberSaveable { mutableStateOf(CodEnd.NONE) }
     val header = "Skenario D - Paket COD Misterius"
     val restart = { i = 0; sheet = CodSheet.NONE; end = CodEnd.NONE }
+    val finishSim = {
+        if (ut.isUtMode && end != CodEnd.NONE) {
+            ut.onSimFinished(Scenario.COD)
+        } else {
+            onExit()
+        }
+    }
+
+    LaunchedEffect(i, sheet, end) {
+        val key = when {
+            end == CodEnd.BERHASIL -> "sim/cod:berhasil"
+            end == CodEnd.GAGAL -> "sim/cod:gagal"
+            sheet != CodSheet.NONE -> "sim/cod:${sheet.name.lowercase()}"
+            else -> "sim/cod:$i"
+        }
+        ut.onScreenChanged(key)
+    }
 
     BackHandler {
         when {
             sheet == CodSheet.MARAH -> sheet = CodSheet.NONE
             end == CodEnd.NONE && sheet == CodSheet.NONE && i > 0 && COD[i - 1].options == null -> i--
-            else -> onExit()
+            else -> finishSim()
         }
     }
 
     when (end) {
-        CodEnd.GAGAL -> return ResultPage(false, header, SimTexts.COD_GAGAL, onExit, restart)
-        CodEnd.BERHASIL -> return ResultPage(true, header, SimTexts.COD_BERHASIL, onExit) {}
+        CodEnd.GAGAL -> return ResultPage(false, header, SimTexts.COD_GAGAL, finishSim, restart)
+        CodEnd.BERHASIL -> return ResultPage(true, header, SimTexts.COD_BERHASIL, finishSim) {}
         CodEnd.NONE -> Unit
     }
 
@@ -169,6 +190,7 @@ fun SimCod(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
                     val opts = s.options
                     if (opts != null) opts.forEach { o ->
                         QuizOpt(o.text, enabled = sheet == CodSheet.NONE) {
+                            ut.onAction("cod_choice", o.text.take(60))
                             when (val g = o.go) {
                                 is Go.Slide -> i = g.index
                                 Go.Marah -> sheet = CodSheet.MARAH
@@ -195,10 +217,14 @@ fun SimCod(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
 
 @Composable
 private fun QuizOpt(text: String, enabled: Boolean, placeholder: Boolean = false, onClick: () -> Unit) {
+    val ut = LocalUtHooks.current
     Box(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(6.dp))
             .background(if (placeholder) Color(0xFFECECEC) else C.Blue500)
-            .clickable(enabled = enabled && !placeholder, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled && !placeholder, role = Role.Button) {
+                ut.markHit("cod_opt")
+                onClick()
+            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -61,6 +62,7 @@ import id.ac.ugm.siberka.ui.components.PrimaryButton
 import id.ac.ugm.siberka.ui.components.StatusBarIcons
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 @Composable
 fun rememberEnter() = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -157,8 +159,12 @@ fun CallContent(
 
 @Composable
 private fun CallButton(label: String, icon: String, bg: Color, enabled: Boolean, onClick: () -> Unit) {
+    val ut = LocalUtHooks.current
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button) {
+            ut.markHit("call_$label")
+            onClick()
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -274,10 +280,15 @@ data class ResultData(
 
 @Composable
 fun ResultPage(ok: Boolean, header: String, data: ResultData, onClose: () -> Unit, onRetry: () -> Unit) {
+    val ut = LocalUtHooks.current
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll.value, scroll.maxValue) {
+        if (scroll.maxValue > 0) ut.onScrollDepth((scroll.value.toFloat() / scroll.maxValue) * 100f)
+    }
     Column(Modifier.fillMaxSize().background(C.SheetBg)) {
         BackBar(header, onClose, height = 64.dp, titleSize = 15f)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()
+            Modifier.weight(1f).verticalScroll(scroll).navigationBarsPadding()
                 .padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
@@ -309,7 +320,7 @@ fun ResultPage(ok: Boolean, header: String, data: ResultData, onClose: () -> Uni
                 items = data.tips, itemIcon = "sim/star.svg",
             )
             Spacer(Modifier.height(4.dp))
-            if (ok) PrimaryButton("Selesai", onClose, Modifier.fillMaxWidth())
+            if (ok || ut.isUtMode) PrimaryButton("Selesai", onClose, Modifier.fillMaxWidth())
             else PrimaryButton("Coba Lagi", onRetry, Modifier.fillMaxWidth(), leading = "sim/refresh.svg")
         }
     }

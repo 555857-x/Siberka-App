@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import id.ac.ugm.siberka.ui.onboarding.bob
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.Inter
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 private data class Skenario(val img: String, val title: String, val desc: String, val route: String)
 
@@ -54,6 +56,8 @@ private val SKENARIO = listOf(
 /** Beranda Siaga: hero + 4 kartu skenario (FR-04). */
 @Composable
 fun SiagaScreen(onTab: (Tab) -> Unit, onOpen: (String) -> Unit) {
+    val ut = LocalUtHooks.current
+    LaunchedEffect(Unit) { ut.onScreenChanged("siaga") }
     TabScaffold(
         active = Tab.SIAGA, onTab = onTab,
         topBar = { SiagaBar() },
@@ -127,13 +131,17 @@ private fun GradBox(modifier: Modifier, w: Dp, h: Dp, brush: Brush, shape: Shape
 
 @Composable
 private fun SkenarioCard(s: Skenario, onStart: () -> Unit) {
+    val ut = LocalUtHooks.current
     val shape = RoundedCornerShape(6.67.dp)
     Column(
         Modifier.width(142.dp).heightIn(min = 209.5.dp)
             .shadow(6.dp, shape, ambientColor = Color(0x1F131927), spotColor = Color(0x1F131927))
             .background(Color.White, shape)
             .clip(shape)
-            .clickable(role = Role.Button, onClick = onStart),
+            .clickable(role = Role.Button) {
+                ut.markHit("card_${s.route}")
+                onStart()
+            },
     ) {
         Img(s.img, Modifier.fillMaxWidth().height(76.dp), ContentScale.Crop)
         Column(Modifier.padding(11.dp)) {

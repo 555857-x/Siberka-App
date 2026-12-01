@@ -60,6 +60,7 @@ import id.ac.ugm.siberka.ui.components.InputField
 import id.ac.ugm.siberka.ui.components.StatusBarIcons
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -95,13 +96,20 @@ class ChatViewModel : ViewModel() {
 
 @Composable
 fun BantuanScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
+    val ut = LocalUtHooks.current
     var draft by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
+    LaunchedEffect(Unit) { ut.onScreenChanged("kawal/bantuan") }
     LaunchedEffect(vm.messages.size, vm.typing) {
         val last = vm.messages.size + (if (vm.typing) 1 else 0) - 1
         if (last >= 0) list.animateScrollToItem(last)
     }
-    val send = { vm.send(draft); draft = "" }
+    val send = {
+        val msg = draft.trim()
+        if (msg.isNotEmpty()) ut.onAction("bantuan_send", msg.take(80))
+        vm.send(draft)
+        draft = ""
+    }
     StatusBarIcons(light = false)
     Column(Modifier.fillMaxSize().background(C.CyanBg).imePadding()) {
         // Header putih + stepper
@@ -146,7 +154,10 @@ fun BantuanScreen(onBack: () -> Unit, vm: ChatViewModel = viewModel()) {
             )
             Box(
                 Modifier.size(48.dp).clip(CircleShape).background(C.Primary500)
-                    .clickable(role = Role.Button, onClick = send)
+                    .clickable(role = Role.Button) {
+                        ut.markHit("bantuan_send")
+                        send()
+                    }
                     .semantics { contentDescription = "Kirim" },
                 contentAlignment = Alignment.Center,
             ) { Img("ic_send.svg", Modifier.size(24.dp)) }

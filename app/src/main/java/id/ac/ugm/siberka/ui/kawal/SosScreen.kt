@@ -28,9 +28,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +54,7 @@ import id.ac.ugm.siberka.ui.components.BackBar
 import id.ac.ugm.siberka.ui.components.Img
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 /** Nomor relawan (contoh) & polisi. */
 const val RELAWAN_NUMBER = "08001234567"
@@ -62,14 +69,64 @@ fun dial(context: Context, number: String) {
     }
 }
 
-/** FR-15: SOS darurat. */
+/** FR-15: SOS darurat. Pada mode UT, ACTION_DIAL selalu dicegat agar tidak memanggil nomor sungguhan. */
 @Composable
 fun SosScreen(onBack: () -> Unit, onChat: () -> Unit) {
     val ctx = LocalContext.current
+    val ut = LocalUtHooks.current
+    val scroll = rememberScrollState()
+    var simDialogLabel by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { ut.onScreenChanged("kawal/sos") }
+    LaunchedEffect(scroll.value, scroll.maxValue) {
+        if (scroll.maxValue > 0) ut.onScrollDepth((scroll.value.toFloat() / scroll.maxValue) * 100f)
+    }
+
+    fun handleSosAction(choiceKey: String, displayLabel: String, number: String?) {
+        ut.markHit("sos_$choiceKey")
+        if (ut.isUtMode) {
+            ut.onSosChoice(choiceKey)
+            simDialogLabel = displayLabel
+        } else if (number != null) {
+            dial(ctx, number)
+        } else {
+            onChat()
+        }
+    }
+
+    if (simDialogLabel != null) {
+        AlertDialog(
+            onDismissRequest = {
+                simDialogLabel = null
+                if (ut.activeMissionId == "M7") ut.completeCurrentGoalMission()
+            },
+            title = { Text("Simulasi Bantuan Darurat", style = ts(18f, FontWeight.Bold, C.Neutral1000, 24f)) },
+            text = {
+                Text(
+                    "Anda memilih: $simDialogLabel.\n\nSelama uji coba berlangsung, panggilan telepon sungguhan dinonaktifkan agar aman.",
+                    style = ts(14f, FontWeight.Medium, C.Neutral800, 20f),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        simDialogLabel = null
+                        if (ut.activeMissionId == "M7") ut.completeCurrentGoalMission()
+                    },
+                ) {
+                    Text(
+                        if (ut.activeMissionId == "M7") "Selesai Misi" else "Mengerti",
+                        style = ts(14f, FontWeight.Bold, C.Primary500, 18f),
+                    )
+                }
+            },
+        )
+    }
+
     Column(Modifier.fillMaxSize().background(C.SosBg)) {
         BackBar("SOS Darurat", onBack, red = true)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()
+            Modifier.weight(1f).verticalScroll(scroll).navigationBarsPadding()
                 .padding(start = 19.5.dp, end = 19.dp, top = 22.5.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
@@ -83,7 +140,7 @@ fun SosScreen(onBack: () -> Unit, onChat: () -> Unit) {
                             drawCircle(C.Red200.copy(alpha = 0.45f * (1f - p)), radius = r)
                         }
                         .clip(CircleShape)
-                        .clickable(role = Role.Button) { dial(ctx, POLISI_NUMBER) }
+                        .clickable(role = Role.Button) { handleSosAction("POLISI_110_PULSE", "Telepon Darurat Polisi (110)", POLISI_NUMBER) }
                         .semantics { contentDescription = "Telepon darurat 110" },
                 ) { Img("sos_phone.svg", Modifier.fillMaxSize()) }
                 Text("Bantuan Darurat", style = ts(38f, FontWeight.Bold, C.Red200, 57f))
@@ -108,9 +165,20 @@ fun SosScreen(onBack: () -> Unit, onChat: () -> Unit) {
                     Text("Segera hubungi bank Anda dan minta blokir transaksi sekarang.", style = ts(13.107f, FontWeight.SemiBold, C.Secondary1000, 16.384f))
                 }
             }
-            SosButton("ic_phone_white.svg", 29.dp, 33.14.dp, "Hubungi Relawan Sekarang", "Respons dalam 5 menit", C.Red200) { dial(ctx, RELAWAN_NUMBER) }
-            SosButton("ic_police.svg", 29.dp, 33.14.dp, "Hubungi Polisi (110)", "Laporan Penipuan Siber", C.Red200) { dial(ctx, POLISI_NUMBER) }
-            SosButton("ic_chat.svg", 25.6.dp, 23.6.dp, "Chat dengan sukarelawan terlatih dan mitra resmi", null, C.Neutral800, left = true, onClick = onChat)
+            SosButton("ic_phone_white.svg", 29.dp, 33.14.dp, "Hubungi Relawan Sekarang", "Respons dalam 5 menit", C.Red200) {
+                handleSosAction("RELAWAN", "Hubungi Relawan Sekarang", RELAWAN_NUMBER)
+            }
+            SosButton("ic_police.svg", 29.dp, 33.14.dp, "Hubungi Polisi (110)", "Laporan Penipuan Siber", C.Red200) {
+                handleSosAction("POLISI_110", "Hubungi Polisi (110)", POLISI_NUMBER)
+            }
+            SosButton("ic_chat.svg", 25.6.dp, 23.6.dp, "Chat dengan sukarelawan terlatih dan mitra resmi", null, C.Neutral800, left = true) {
+                if (ut.isUtMode && ut.activeMissionId == "M7") {
+                    handleSosAction("CHAT_RELAWAN", "Chat dengan sukarelawan terlatih dan mitra resmi", null)
+                } else {
+                    ut.markHit("sos_chat")
+                    onChat()
+                }
+            }
         }
     }
 }

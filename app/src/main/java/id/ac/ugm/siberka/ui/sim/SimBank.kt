@@ -17,9 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import id.ac.ugm.siberka.R
 import id.ac.ugm.siberka.domain.Outcome
+import id.ac.ugm.siberka.domain.Scenario
 import id.ac.ugm.siberka.ui.components.PrimaryButton
 import id.ac.ugm.siberka.ui.theme.C
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
+import id.ac.ugm.siberka.ut.SimAudioEffect
 import kotlinx.coroutines.delay
 
 private enum class BankStep { INCOMING, CALLING, OTP, TRANSFER, TOLAK, GAGAL, BERHASIL }
@@ -27,22 +31,48 @@ private enum class BankStep { INCOMING, CALLING, OTP, TRANSFER, TOLAK, GAGAL, BE
 /** Skenario A - Telepon Bank Palsu (FR-05). */
 @Composable
 fun SimBank(onResult: (Outcome) -> Unit, onExit: () -> Unit) {
+    val ut = LocalUtHooks.current
     var step by rememberSaveable { mutableStateOf(BankStep.INCOMING) }
     var sec by rememberSaveable { mutableIntStateOf(0) }
     val header = "Skenario A - Telepon Bank Palsu"
 
     LaunchedEffect(step) {
+        ut.onScreenChanged("sim/bank:${step.name.lowercase()}")
         while (step == BankStep.CALLING || step == BankStep.OTP) {
             delay(1000); sec++
-            if (step == BankStep.CALLING && sec >= 6) step = BankStep.OTP
+            // Fallback 10 detik jika audio tidak dapat diputar
+            if (step == BankStep.CALLING && sec >= 10) step = BankStep.OTP
         }
     }
-    BackHandler { onExit() }
+
+    // Audio lokal offline: dering pada INCOMING, suara petugas bank pada CALLING & OTP
+    SimAudioEffect(
+        resId = when (step) {
+            BankStep.INCOMING -> R.raw.sim_ringtone
+            BankStep.CALLING -> R.raw.sim_bank_calling
+            BankStep.OTP -> R.raw.sim_bank_otp
+            else -> null
+        },
+        loop = step == BankStep.INCOMING,
+        volume = if (step == BankStep.INCOMING) 0.6f else 1.0f,
+        onComplete = {
+            if (step == BankStep.CALLING) step = BankStep.OTP
+        },
+    )
+
+    val finishSim = {
+        if (ut.isUtMode && (step == BankStep.GAGAL || step == BankStep.BERHASIL)) {
+            ut.onSimFinished(Scenario.BANK)
+        } else {
+            onExit()
+        }
+    }
+    BackHandler { finishSim() }
 
     val win = { onResult(Outcome.BERHASIL); step = BankStep.TOLAK }
     when (step) {
-        BankStep.GAGAL -> ResultPage(false, header, SimTexts.BANK_GAGAL, onExit) { sec = 0; step = BankStep.INCOMING }
-        BankStep.BERHASIL -> ResultPage(true, header, SimTexts.BANK_BERHASIL, onExit) {}
+        BankStep.GAGAL -> ResultPage(false, header, SimTexts.BANK_GAGAL, finishSim) { sec = 0; step = BankStep.INCOMING }
+        BankStep.BERHASIL -> ResultPage(true, header, SimTexts.BANK_BERHASIL, finishSim) {}
         BankStep.CALLING, BankStep.OTP -> SimLayer(
             bg = C.CallBg, dim = false,
             overlay = {

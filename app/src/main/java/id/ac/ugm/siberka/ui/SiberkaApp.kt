@@ -1,20 +1,34 @@
 package id.ac.ugm.siberka.ui
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import id.ac.ugm.siberka.SiberkaApplication
 import id.ac.ugm.siberka.domain.Outcome
 import id.ac.ugm.siberka.domain.Scenario
 import id.ac.ugm.siberka.ui.components.Tab
@@ -33,6 +47,10 @@ import id.ac.ugm.siberka.ui.sim.SimApk
 import id.ac.ugm.siberka.ui.sim.SimBank
 import id.ac.ugm.siberka.ui.sim.SimCod
 import id.ac.ugm.siberka.ui.theme.C
+import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.DashboardScreen
+import id.ac.ugm.siberka.ui.ut.UtRunnerScreen
+import id.ac.ugm.siberka.ut.AppMode
 
 object Routes {
     const val SPLASH = "splash"
@@ -46,8 +64,50 @@ private fun NavHostController.goTab(route: String) = navigate(route) {
     restoreState = true
 }
 
+/**
+ * Router akar aplikasi:
+ * - Default (Option A): Analytics Dashboard (Uji Coba, Ringkasan, Heatmap, Sesi & Ekspor)
+ * - Mode UT Aktif: UtRunnerScreen (lingkungan terisolasi penuh untuk responden Lansia)
+ * - Mode Preview Normal: aplikasi Siberka asli + tombol kecil kembali ke Dashboard
+ */
 @Composable
 fun SiberkaApp(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
+    val app = LocalContext.current.applicationContext as SiberkaApplication
+    val controller = app.container.utController
+    val rootState by controller.state.collectAsStateWithLifecycle()
+
+    when (rootState.mode) {
+        AppMode.DASHBOARD -> DashboardScreen()
+        AppMode.UT_ACTIVE -> {
+            val active = rootState.activeUt
+            if (active != null) {
+                UtRunnerScreen(active = active, controller = controller)
+            } else {
+                DashboardScreen()
+            }
+        }
+        AppMode.NORMAL_PREVIEW -> {
+            Box(Modifier.fillMaxSize()) {
+                NormalSiberkaFlow(vm)
+                Box(
+                    Modifier.align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 6.dp, end = 8.dp)
+                        .shadow(4.dp, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .clickable(role = Role.Button) { controller.returnToDashboardFromPreview() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text("Dashboard UT", style = ts(10.5f, FontWeight.Bold, Color.White, 14f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NormalSiberkaFlow(vm: MainViewModel) {
     val start by vm.start.collectAsStateWithLifecycle()
     val ready = start as? StartState.Ready
     if (ready == null) {

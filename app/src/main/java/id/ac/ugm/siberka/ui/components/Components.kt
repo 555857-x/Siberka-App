@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import coil3.compose.AsyncImage
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.Inter
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 /** Gambar dari `assets/img/<name>` (SVG dirender Coil + AndroidSVG, PNG langsung). */
 @Composable
@@ -125,6 +127,7 @@ fun PrimaryButton(
     trailing: String? = null,
     border: Color? = null,
 ) {
+    val ut = LocalUtHooks.current
     Row(
         modifier
             .height(height)
@@ -132,7 +135,10 @@ fun PrimaryButton(
             .clip(RoundedCornerShape(12.dp))
             .background(color)
             .let { if (border != null) it.border(1.5.dp, border, RoundedCornerShape(12.dp)) else it }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button) {
+                ut.markHit("btn_$label")
+                onClick()
+            }
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -171,11 +177,15 @@ fun BackBar(
 
 @Composable
 fun BackButton(onBack: () -> Unit, icon: String) {
+    val ut = LocalUtHooks.current
     Box(
         Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onBack)
+            .clickable(role = Role.Button) {
+                ut.markHit("btn_back")
+                onBack()
+            }
             .semantics { contentDescription = "Kembali" },
         contentAlignment = Alignment.Center,
     ) {
@@ -214,6 +224,7 @@ enum class Tab(val route: String, val label: String, val on: String, val off: St
 /** Bottom navigation 3 tab (FR-03). */
 @Composable
 fun BottomNav(active: Tab, onSelect: (Tab) -> Unit) {
+    val ut = LocalUtHooks.current
     Box(
         Modifier
             .fillMaxWidth()
@@ -228,7 +239,10 @@ fun BottomNav(active: Tab, onSelect: (Tab) -> Unit) {
                     Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .clickable(role = Role.Tab) { if (!on) onSelect(t) }
+                        .clickable(role = Role.Tab) {
+                            ut.markHit("nav_${t.route}")
+                            if (!on) onSelect(t)
+                        }
                         .semantics { contentDescription = t.label },
                 ) {
                     if (on) Box(Modifier.fillMaxWidth().height(4.dp).background(C.Primary500))
@@ -254,13 +268,21 @@ fun TabScaffold(
     contentPadding: PaddingValues,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scroll = rememberScrollState()
+    val ut = LocalUtHooks.current
+    LaunchedEffect(scroll.value, scroll.maxValue) {
+        if (scroll.maxValue > 0) {
+            val pct = (scroll.value.toFloat() / scroll.maxValue.toFloat()) * 100f
+            ut.onScrollDepth(pct)
+        }
+    }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         topBar()
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(contentPadding),
             content = content,
         )
@@ -293,6 +315,7 @@ fun InputField(
     label: String = placeholder,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val ut = LocalUtHooks.current
     Row(
         modifier
             .heightIn(min = 48.dp)
@@ -316,7 +339,10 @@ fun InputField(
             keyboardActions = KeyboardActions(onDone = { onDone() }, onSend = { onDone() }, onGo = { onDone() }),
             modifier = Modifier
                 .weight(1f)
-                .onFocusChanged { focused = it.isFocused }
+                .onFocusChanged {
+                    focused = it.isFocused
+                    if (it.isFocused) ut.markHit("input_$label")
+                }
                 .semantics { contentDescription = label },
             decorationBox = { inner ->
                 Box {
@@ -341,13 +367,19 @@ fun Card(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    val ut = LocalUtHooks.current
     Box(
         modifier
             .shadow(elevation, shape, ambientColor = Color(0x0A1B1C1D), spotColor = Color(0x0A1B1C1D))
             .background(bg, shape)
             .let { if (border != null) it.border(borderWidth, border, shape) else it }
             .clip(shape)
-            .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it },
+            .let {
+                if (onClick != null) it.clickable(role = Role.Button) {
+                    ut.markHit("card_click")
+                    onClick()
+                } else it
+            },
         content = content,
     )
 }

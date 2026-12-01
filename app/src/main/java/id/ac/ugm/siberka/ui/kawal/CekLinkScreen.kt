@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,19 +42,32 @@ import id.ac.ugm.siberka.ui.components.PrimaryButton
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.Inter
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 /** FR-12: tempel link, lalu dapat putusan Aman / Waspada / Berbahaya. */
 @Composable
 fun CekLinkScreen(onBack: () -> Unit) {
+    val ut = LocalUtHooks.current
+    val scroll = rememberScrollState()
     var value by rememberSaveable { mutableStateOf("") }
     var checked by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val check = { if (value.isNotBlank()) { checked = true; focus.clearFocus() } }
+    LaunchedEffect(Unit) { ut.onScreenChanged("kawal/cek-link") }
+    LaunchedEffect(scroll.value, scroll.maxValue) {
+        if (scroll.maxValue > 0) ut.onScrollDepth((scroll.value.toFloat() / scroll.maxValue) * 100f)
+    }
+    val check = {
+        if (value.isNotBlank()) {
+            checked = true
+            focus.clearFocus()
+            ut.onAction("cek_link", value.take(80))
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(C.CyanBg)) {
         BackBar("Cek Link Mencurigakan", onBack)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
+            Modifier.weight(1f).verticalScroll(scroll).imePadding().navigationBarsPadding()
                 .padding(start = 20.dp, end = 19.dp, top = 19.5.dp, bottom = 32.dp),
         ) {
             Row(

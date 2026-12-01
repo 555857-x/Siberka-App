@@ -57,10 +57,18 @@ import id.ac.ugm.siberka.ui.components.TabScaffold
 import id.ac.ugm.siberka.ui.theme.C
 import id.ac.ugm.siberka.ui.theme.Inter
 import id.ac.ugm.siberka.ui.theme.ts
+import id.ac.ugm.siberka.ui.ut.LocalUtHooks
 
 @Composable
 fun BerdayaScreen(state: BerdayaState, onTab: (Tab) -> Unit) {
+    val ut = LocalUtHooks.current
     var tab by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(tab) {
+        ut.onScreenChanged(if (tab == 0) "berdaya:skor" else "berdaya:perkembangan")
+    }
+    LaunchedEffect(state.breakdown) {
+        ut.onBerdayaVisible(state.breakdown)
+    }
     TabScaffold(
         active = Tab.BERDAYA, onTab = onTab,
         topBar = { SectionBar("hdr_berdaya.svg", 32.dp, 28.68.dp, "Berdaya", "Skor Ketangguhan") },
@@ -78,10 +86,14 @@ fun BerdayaScreen(state: BerdayaState, onTab: (Tab) -> Unit) {
 
 @Composable
 private fun TabChip(label: String, on: Boolean, onColor: Color, onClick: () -> Unit) {
+    val ut = LocalUtHooks.current
     Box(
         Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(4.dp))
             .background(if (on) onColor else C.Primary200)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(role = Role.Tab) {
+                ut.markHit("berdaya_tab_$label")
+                onClick()
+            }
             .padding(horizontal = 20.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = ts(13f, FontWeight.SemiBold, Color.White, 16f, Inter)) }

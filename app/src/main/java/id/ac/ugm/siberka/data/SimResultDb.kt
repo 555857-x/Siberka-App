@@ -28,12 +28,24 @@ interface SimResultDao {
     fun observeAll(): Flow<List<SimResultEntity>>
 }
 
-@Database(entities = [SimResultEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [
+        SimResultEntity::class,
+        UtSessionEntity::class,
+        UtMissionRunEntity::class,
+        UtInteractionEventEntity::class,
+    ],
+    version = 2,
+    exportSchema = false,
+)
 abstract class SiberkaDatabase : RoomDatabase() {
     abstract fun simResultDao(): SimResultDao
+    abstract fun utDao(): UtDao
 
     companion object {
         fun create(context: Context): SiberkaDatabase =
-            Room.databaseBuilder(context, SiberkaDatabase::class.java, "siberka.db").build()
+            Room.databaseBuilder(context, SiberkaDatabase::class.java, "siberka.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }
