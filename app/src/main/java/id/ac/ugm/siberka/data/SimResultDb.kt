@@ -28,7 +28,7 @@ interface SimResultDao {
     fun observeAll(): Flow<List<SimResultEntity>>
 }
 
-@Database(entities = [SimResultEntity::class], version = 1, exportSchema = true)
+@Database(entities = [SimResultEntity::class], version = 1, exportSchema = false)
 abstract class SiberkaDatabase : RoomDatabase() {
     abstract fun simResultDao(): SimResultDao
 
